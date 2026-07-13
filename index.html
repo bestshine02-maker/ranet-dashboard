@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>라넷쿱 경남 · 업무 대시보드</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0d0f12;          /* Abyss Black */
+    --panel:#15181d;
+    --panel2:#1b1f26;
+    --line:#262b33;
+    --green:#2fe08d;       /* Emerald Signal Green */
+    --green-dim:rgba(47,224,141,.14);
+    --text:#e9edf2;
+    --sub:#98a2b3;
+    --warn:#ffb020;
+    --danger:#ff5c7a;
+    --blue:#4da3ff;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:'Pretendard','Noto Sans KR','Malgun Gothic',sans-serif;
+    min-height:100vh;
+  }
+  header{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:20px 28px;border-bottom:1px solid var(--line);
+    position:sticky;top:0;background:rgba(13,15,18,.92);backdrop-filter:blur(8px);z-index:10;
+  }
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand .dot{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green)}
+  .brand h1{font-size:17px;font-weight:700;letter-spacing:.02em}
+  .brand span{font-size:12px;color:var(--sub)}
+  .head-right{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--sub)}
+  .head-right button{
+    background:var(--green-dim);color:var(--green);border:1px solid rgba(47,224,141,.4);
+    padding:7px 16px;border-radius:6px;font-size:12px;cursor:pointer;font-weight:600;
+  }
+  .head-right button:hover{background:rgba(47,224,141,.22)}
+  #status{display:flex;align-items:center;gap:6px}
+  #status .st-dot{width:7px;height:7px;border-radius:50%;background:var(--warn)}
+  #status.live .st-dot{background:var(--green)}
+  main{max-width:1200px;margin:0 auto;padding:26px 24px 60px}
+
+  /* KPI */
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:26px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+  .kpi .label{font-size:12px;color:var(--sub);margin-bottom:8px}
+  .kpi .value{font-size:26px;font-weight:800;letter-spacing:-.01em}
+  .kpi .value small{font-size:13px;font-weight:500;color:var(--sub);margin-left:4px}
+  .kpi .value.g{color:var(--green)}
+
+  section{margin-bottom:30px}
+  .sec-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+  .sec-head h2{font-size:15px;font-weight:700}
+  .sec-head h2::before{content:'';display:inline-block;width:4px;height:14px;background:var(--green);border-radius:2px;margin-right:9px;vertical-align:-2px}
+  .sec-head .hint{font-size:11px;color:var(--sub)}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{background:var(--panel2);color:var(--sub);font-weight:600;text-align:left;padding:11px 16px;font-size:12px;white-space:nowrap}
+  td{padding:11px 16px;border-top:1px solid var(--line);vertical-align:top;line-height:1.55}
+  tbody tr:hover{background:rgba(255,255,255,.02)}
+  .empty{padding:28px;text-align:center;color:var(--sub);font-size:13px}
+
+  .tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600}
+  .tag.g{background:var(--green-dim);color:var(--green)}
+  .tag.b{background:rgba(77,163,255,.14);color:var(--blue)}
+  .tag.w{background:rgba(255,176,32,.14);color:var(--warn)}
+  .tag.d{background:rgba(255,92,122,.14);color:var(--danger)}
+
+  .bar-wrap{background:var(--panel2);border-radius:20px;height:8px;min-width:120px;overflow:hidden}
+  .bar{height:100%;background:linear-gradient(90deg,#1ea86a,var(--green));border-radius:20px}
+  .pct{font-size:12px;color:var(--green);font-weight:700;margin-left:8px;white-space:nowrap}
+
+  .grid2{display:grid;grid-template-columns:1.15fr .85fr;gap:14px}
+  @media (max-width:860px){.grid2{grid-template-columns:1fr}}
+  .chart-box{padding:18px}
+
+  /* 설정 안내 배너 */
+  #setupBanner{
+    background:linear-gradient(90deg,rgba(47,224,141,.08),transparent);
+    border:1px dashed rgba(47,224,141,.45);border-radius:12px;
+    padding:14px 18px;margin-bottom:22px;font-size:13px;line-height:1.7;color:var(--sub);
+  }
+  #setupBanner b{color:var(--green)}
+  #setupBanner code{background:var(--panel2);padding:1px 6px;border-radius:4px;font-size:12px;color:var(--text)}
+  footer{max-width:1200px;margin:0 auto;padding:0 24px 32px;font-size:11px;color:#5c6470}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="dot"></div>
+    <div>
+      <h1>라넷쿱 경남 업무 대시보드</h1>
+      <span>지역농업네트워크 경남 협동조합 · Team Ops</span>
+    </div>
+  </div>
+  <div class="head-right">
+    <div id="status"><div class="st-dot"></div><span id="statusText">데모 데이터</span></div>
+    <span id="updated"></span>
+    <button onclick="loadAll()">↻ 새로고침</button>
+  </div>
+</header>
+
+<main>
+  <div id="setupBanner">
+    <b>⚙ 시트 연동 안내</b> — 현재 <b>샘플 데이터</b>로 표시 중입니다. 실제 데이터를 연결하려면
+    이 파일 하단 <code>CONFIG</code>에 구글 시트의 <b>웹 게시 CSV 주소</b> 3개를 입력하세요.
+    (시트에서 파일 → 공유 → 웹에 게시 → 해당 탭 선택 → CSV) 연결되면 이 안내는 자동으로 사라집니다.
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="label">이번 주 동향 보고</div><div class="value g" id="kpiWeekly">–</div></div>
+    <div class="kpi"><div class="label">진행 중 프로젝트</div><div class="value" id="kpiProj">–</div></div>
+    <div class="kpi"><div class="label">지연/주의 프로젝트</div><div class="value" id="kpiRisk">–</div></div>
+    <div class="kpi"><div class="label">당월 실적 합계</div><div class="value g" id="kpiSales">–</div></div>
+  </div>
+
+  <section>
+    <div class="sec-head">
+      <h2>사업장 주간동향</h2>
+      <span class="hint">시트 열 형식: PM · 사업명 · 주요이슈 · 상태</span>
+    </div>
+    <div class="card"><div id="weeklyTable"></div></div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <h2>프로젝트 진행 현황</h2>
+      <span class="hint">시트 열 형식: 프로젝트명 · 담당 · 진행률(%) · 상태 · 마감</span>
+    </div>
+    <div class="card"><div id="projTable"></div></div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <h2>매출 · 사업 실적</h2>
+      <span class="hint">시트 열 형식: 월 · 구분 · 금액(원)</span>
+    </div>
+    <div class="grid2">
+      <div class="card chart-box"><canvas id="salesChart" height="230"></canvas></div>
+      <div class="card"><div id="salesTable"></div></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  데이터는 구글 시트에서 자동으로 불러옵니다 · 시트를 수정하면 새로고침 시 즉시 반영 · 지역농업네트워크 경남 협동조합
+</footer>
+
+<script>
+/* ================================================================
+   CONFIG — 구글 시트 "웹에 게시" CSV 주소를 붙여넣으세요.
+   각 탭별로: 파일 → 공유 → 웹에 게시 → 탭 선택 → 쉼표로 구분된 값(.csv)
+   예: https://docs.google.com/spreadsheets/d/e/2PACX-.../pub?gid=0&single=true&output=csv
+   ================================================================ */
+const CONFIG = {
+  weeklyCSV:   "",   // 주간동향 시트 (열: PM, 사업명, 주요이슈, 상태)
+  projectsCSV: "",   // 프로젝트 시트 (열: 프로젝트명, 담당, 진행률, 상태, 마감)
+  salesCSV:    ""    // 실적 시트   (열: 월, 구분, 금액)
+};
+
+/* ---------------- 샘플 데이터 (연동 전 미리보기용) ---------------- */
+const DEMO = {
+  weekly: [
+    {PM:"김민성", 사업명:"밀양 미래농업 2050", 주요이슈:"3차 분과위원회 회의록 배포, IPA 핵심과제 12건 확정", 상태:"정상"},
+    {PM:"강지훈", 사업명:"제주 농업·농촌 전수조사", 주요이슈:"작물명 표준화 매핑 완료(4,640행), 빈도분석 착수", 상태:"정상"},
+    {PM:"전유진", 사업명:"함양 농어촌기본소득", 주요이슈:"상품권 가맹점 데이터 추가 요청 대기 중", 상태:"주의"},
+    {PM:"정현덕", 사업명:"하동 푸드플랜", 주요이슈:"최종보고서 검수 124건 반영 확인 필요", 상태:"지연"},
+    {PM:"서정석", 사업명:"경남 New ATEC", 주요이슈:"예비계획서 도면 수정본 발주처 송부", 상태:"정상"}
+  ],
+  projects: [
+    {프로젝트명:"밀양 미래농업 2050", 담당:"김민성", 진행률:72, 상태:"진행", 마감:"2026-11-30"},
+    {프로젝트명:"제주 전수조사", 담당:"강지훈", 진행률:58, 상태:"진행", 마감:"2026-12-15"},
+    {프로젝트명:"일본 연수 기획(이바라키)", 담당:"김원경", 진행률:85, 상태:"진행", 마감:"2026-08-20"},
+    {프로젝트명:"하동 푸드플랜 최종보고", 담당:"정현덕", 진행률:91, 상태:"지연", 마감:"2026-07-25"},
+    {프로젝트명:"합천 스마트농업 예비계획", 담당:"이정희", 진행률:40, 상태:"진행", 마감:"2026-10-10"},
+    {프로젝트명:"내부 회계감사(3기)", 담당:"김원경", 진행률:100, 상태:"완료", 마감:"2026-06-30"}
+  ],
+  sales: [
+    {월:"1월", 구분:"용역", 금액:42000000},{월:"2월", 구분:"용역", 금액:38500000},
+    {월:"3월", 구분:"용역", 금액:51200000},{월:"4월", 구분:"용역", 금액:47800000},
+    {월:"5월", 구분:"용역", 금액:56300000},{월:"6월", 구분:"용역", 금액:61100000},
+    {월:"7월", 구분:"용역", 금액:33400000}
+  ]
+};
+
+/* ---------------- CSV 파서 (따옴표 필드 지원) ---------------- */
+function parseCSV(text){
+  const rows=[];let row=[],cur='',q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){
+      if(c==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else q=false; }
+      else cur+=c;
+    }else{
+      if(c==='"') q=true;
+      else if(c===','){row.push(cur);cur='';}
+      else if(c==='\n'){row.push(cur);rows.push(row);row=[];cur='';}
+      else if(c!=='\r') cur+=c;
+    }
+  }
+  if(cur!==''||row.length){row.push(cur);rows.push(row);}
+  const head=rows.shift().map(h=>h.trim());
+  return rows.filter(r=>r.some(v=>v.trim()!=='')).map(r=>{
+    const o={};head.forEach((h,i)=>o[h]=(r[i]||'').trim());return o;
+  });
+}
+
+async function fetchCSV(url){
+  const res=await fetch(url,{cache:"no-store"});
+  if(!res.ok) throw new Error("HTTP "+res.status);
+  return parseCSV(await res.text());
+}
+
+/* ---------------- 렌더링 ---------------- */
+const won=n=>Number(n).toLocaleString('ko-KR');
+const statusTag=s=>{
+  s=(s||'').trim();
+  if(['정상','진행','완료'].includes(s)) return `<span class="tag ${s==='완료'?'b':'g'}">${s}</span>`;
+  if(s==='주의') return `<span class="tag w">주의</span>`;
+  if(s==='지연') return `<span class="tag d">지연</span>`;
+  return `<span class="tag b">${s||'-'}</span>`;
+};
+
+function renderWeekly(data){
+  const el=document.getElementById('weeklyTable');
+  if(!data.length){el.innerHTML='<div class="empty">이번 주 등록된 동향이 없습니다.</div>';return;}
+  el.innerHTML=`<table><thead><tr><th style="width:90px">PM</th><th style="width:220px">사업명</th><th>주요 이슈</th><th style="width:80px">상태</th></tr></thead>
+  <tbody>${data.map(r=>`<tr><td><b>${r.PM||'-'}</b></td><td>${r.사업명||'-'}</td><td>${r.주요이슈||'-'}</td><td>${statusTag(r.상태)}</td></tr>`).join('')}</tbody></table>`;
+  document.getElementById('kpiWeekly').innerHTML=data.length+'<small>건</small>';
+}
+
+function renderProjects(data){
+  const el=document.getElementById('projTable');
+  if(!data.length){el.innerHTML='<div class="empty">등록된 프로젝트가 없습니다.</div>';return;}
+  el.innerHTML=`<table><thead><tr><th>프로젝트명</th><th style="width:80px">담당</th><th style="width:220px">진행률</th><th style="width:80px">상태</th><th style="width:110px">마감</th></tr></thead>
+  <tbody>${data.map(r=>{
+    const p=Math.max(0,Math.min(100,parseFloat(r.진행률)||0));
+    return `<tr><td><b>${r.프로젝트명||'-'}</b></td><td>${r.담당||'-'}</td>
+    <td><div style="display:flex;align-items:center"><div class="bar-wrap" style="flex:1"><div class="bar" style="width:${p}%"></div></div><span class="pct">${p}%</span></div></td>
+    <td>${statusTag(r.상태)}</td><td style="color:var(--sub)">${r.마감||'-'}</td></tr>`;
+  }).join('')}</tbody></table>`;
+  const active=data.filter(r=>r.상태!=='완료');
+  const risk=data.filter(r=>['지연','주의'].includes(r.상태));
+  document.getElementById('kpiProj').innerHTML=active.length+'<small>건</small>';
+  const kr=document.getElementById('kpiRisk');
+  kr.innerHTML=risk.length+'<small>건</small>';
+  kr.style.color=risk.length?'var(--danger)':'var(--text)';
+}
+
+let chart;
+function renderSales(data){
+  const el=document.getElementById('salesTable');
+  if(!data.length){el.innerHTML='<div class="empty">실적 데이터가 없습니다.</div>';return;}
+  // 월별 합계
+  const byMonth={};
+  data.forEach(r=>{const m=r.월||'-';byMonth[m]=(byMonth[m]||0)+(parseFloat(String(r.금액).replace(/[,원]/g,''))||0);});
+  const months=Object.keys(byMonth);
+  const vals=months.map(m=>byMonth[m]);
+
+  el.innerHTML=`<table><thead><tr><th>월</th><th style="text-align:right">합계(원)</th></tr></thead>
+  <tbody>${months.map(m=>`<tr><td>${m}</td><td style="text-align:right;font-weight:600">${won(byMonth[m])}</td></tr>`).join('')}</tbody></table>`;
+
+  const last=vals[vals.length-1]||0;
+  document.getElementById('kpiSales').innerHTML=(last>=100000000?(last/100000000).toFixed(1)+'<small>억원</small>':Math.round(last/10000).toLocaleString()+'<small>만원</small>');
+
+  if(chart) chart.destroy();
+  chart=new Chart(document.getElementById('salesChart'),{
+    type:'bar',
+    data:{labels:months,datasets:[{label:'월별 실적',data:vals,
+      backgroundColor:'rgba(47,224,141,.55)',borderColor:'#2fe08d',borderWidth:1.5,borderRadius:6}]},
+    options:{
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>won(c.raw)+'원'}}},
+      scales:{
+        x:{ticks:{color:'#98a2b3'},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{ticks:{color:'#98a2b3',callback:v=>(v/10000).toLocaleString()+'만'},grid:{color:'rgba(255,255,255,.06)'}}
+      }
+    }
+  });
+}
+
+/* ---------------- 로드 ---------------- */
+async function loadAll(){
+  const hasConfig=CONFIG.weeklyCSV||CONFIG.projectsCSV||CONFIG.salesCSV;
+  let live=false;
+  let weekly=DEMO.weekly,projects=DEMO.projects,sales=DEMO.sales;
+  if(hasConfig){
+    try{
+      const [w,p,s]=await Promise.all([
+        CONFIG.weeklyCSV?fetchCSV(CONFIG.weeklyCSV):null,
+        CONFIG.projectsCSV?fetchCSV(CONFIG.projectsCSV):null,
+        CONFIG.salesCSV?fetchCSV(CONFIG.salesCSV):null
+      ]);
+      if(w) weekly=w; if(p) projects=p; if(s) sales=s;
+      live=true;
+    }catch(e){
+      console.error('시트 로드 실패:',e);
+      alert('구글 시트를 불러오지 못했습니다. 웹 게시 CSV 주소와 공유 설정을 확인하세요.\n'+e.message);
+    }
+  }
+  renderWeekly(weekly);renderProjects(projects);renderSales(sales);
+  const st=document.getElementById('status');
+  st.classList.toggle('live',live);
+  document.getElementById('statusText').textContent=live?'시트 연동 중':'데모 데이터';
+  document.getElementById('setupBanner').style.display=live?'none':'block';
+  document.getElementById('updated').textContent='갱신 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
+}
+loadAll();
+</script>
+</body>
+</html>
